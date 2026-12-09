@@ -50,6 +50,9 @@ button.big:not(.sec),.mic{color:#14213d}
 <div class="row"><label>Bomba 2 (litros)</label><div class="f"><input id="b2" inputmode="decimal" placeholder="0"></div></div>
 <div class="row"><label>Bomba 3 (litros)</label><div class="f"><input id="b3" inputmode="decimal" placeholder="0"></div></div>
 <div class="row"><label>Precio por litro ($)</label><div class="f"><input id="pr" inputmode="decimal" placeholder="0.00"></div></div>
+<div class="row"><label>Bouchers ($)</label><div class="f"><input id="bo" inputmode="decimal" placeholder="0.00"></div></div>
+<div class="row"><label>Efectivo ($)</label><div class="f"><input id="ef" inputmode="decimal" placeholder="0.00"></div></div>
+<div class="row"><label>Consumos ($)</label><div class="f"><input id="co" inputmode="decimal" placeholder="0.00"></div></div>
 
 <button class="big sec" id="calc">Calcular</button>
 <button class="big sec" id="clr">Limpiar</button>
@@ -61,14 +64,13 @@ button.big:not(.sec),.mic{color:#14213d}
 </main>
 <script>
 var $=function(i){return document.getElementById(i)};
-var ids=['b1','b2','b3','pr'];
+var ids=['b1','b2','b3','pr','bo','ef','co'];
 function num(id){return parseFloat(String($(id).value).replace(',','.'))||0}
 function money(n){return n.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}
-function calc(q){var l=num('b1')+num('b2')+num('b3'),p=num('pr'),t=l*p;var r=$('res');r.hidden=false;
- r.innerHTML='<small>Suma de litros: <strong>'+l.toLocaleString('es-MX',{maximumFractionDigits:3})+' L</strong> × '+money(p)+'</small><b>'+money(t)+'</b>';
- $('st').textContent='';
- }
-$('calc').onclick=function(){calc()};ids.forEach(function(id,i){var e=$(id);e.setAttribute('enterkeyhint',i<3?'next':'done');e.addEventListener('input',function(){calc(true)});e.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();if(i<3)$(ids[i+1]).focus();else e.blur()}})});
+function calc(q){var l=num('b1')+num('b2')+num('b3'),p=num('pr'),g=l*p,bo=num('bo'),ef=num('ef'),co=num('co'),t=g-bo-ef-co,r=$('res');r.hidden=false;
+ r.innerHTML='<small>'+l.toLocaleString('es-MX',{maximumFractionDigits:3})+' L \u00d7 '+money(p)+' = <strong>'+money(g)+'</strong><br>\u2212 Bouchers '+money(bo)+' \u2212 Efectivo '+money(ef)+' \u2212 Consumos '+money(co)+'</small><b>'+money(t)+'</b>';
+ $('st').textContent=''}
+$('calc').onclick=function(){calc()};ids.forEach(function(id,i){var e=$(id);e.setAttribute('enterkeyhint',i<6?'next':'done');e.addEventListener('input',function(){calc(true)});e.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();if(i<6)$(ids[i+1]).focus();else e.blur()}})});
 $('clr').onclick=function(){ids.forEach(function(i){$(i).value=''});$('res').hidden=true;$('st').textContent=''};
 var K='lcs_regs',editId=null;
 function load(){try{return JSON.parse(localStorage.getItem(K)||'[]')}catch(e){return[]}}
@@ -78,13 +80,13 @@ function fmt(d){var x=new Date(d);return isNaN(x)?'':x.toLocaleString('es-MX',{d
 function render(){var a=load().sort(function(x,y){return x.d<y.d?1:-1}),h='';
  if(!a.length)h='<small style="color:var(--mut)">Aun no hay registros.</small>';
  a.forEach(function(r){var d=String(r.d).replace(/[^0-9T:\-]/g,'');
-  h+='<div class="reg"><small>'+fmt(d)+'</small><b>'+money(r.t)+'</b><small>B1 '+r.b1+' + B2 '+r.b2+' + B3 '+r.b3+' = '+(+r.l.toFixed(3))+' L \u00d7 '+money(r.pr)+'</small><div class="a"><button data-a="e" data-id="'+(+r.id)+'">Editar</button><button data-a="d" data-id="'+(+r.id)+'">Borrar</button></div></div>'});
+  h+='<div class="reg"><small>'+fmt(d)+'</small><b>'+money(r.t)+'</b><small>B1 '+r.b1+' + B2 '+r.b2+' + B3 '+r.b3+' = '+(+r.l.toFixed(3))+' L \u00d7 '+money(r.pr)+'<br>\u2212 Bouchers '+money(r.bo||0)+' \u2212 Efectivo '+money(r.ef||0)+' \u2212 Consumos '+money(r.co||0)+'</small><div class="a"><button data-a="e" data-id="'+(+r.id)+'">Editar</button><button data-a="d" data-id="'+(+r.id)+'">Borrar</button></div></div>'});
  $('hl').innerHTML=h}
-$('sv').onclick=function(){var a=load(),l=num('b1')+num('b2')+num('b3'),p=num('pr'),r={d:$('fd').value||nowL(),b1:num('b1'),b2:num('b2'),b3:num('b3'),pr:p,l:l,t:l*p};
+$('sv').onclick=function(){var a=load(),l=num('b1')+num('b2')+num('b3'),p=num('pr'),r={d:$('fd').value||nowL(),b1:num('b1'),b2:num('b2'),b3:num('b3'),pr:p,bo:num('bo'),ef:num('ef'),co:num('co'),l:l,t:l*p-num('bo')-num('ef')-num('co')};
  if(editId){a=a.map(function(x){return x.id===editId?Object.assign({id:editId},r):x})}else{r.id=Date.now();a.push(r)}
  if(store(a)){$('st').textContent=editId?'Registro actualizado \u2713':'Guardado \u2713';editId=null;$('sv').textContent='\ud83d\udcbe Guardar datos';$('fd').value=nowL();render()}};
 $('hl').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var id=+b.dataset.id,a=load();
- if(b.dataset.a==='e'){var r=a.filter(function(x){return x.id===id})[0];if(!r)return;editId=id;$('b1').value=r.b1;$('b2').value=r.b2;$('b3').value=r.b3;$('pr').value=r.pr;$('fd').value=String(r.d).replace(/[^0-9T:\-]/g,'');
+ if(b.dataset.a==='e'){var r=a.filter(function(x){return x.id===id})[0];if(!r)return;editId=id;$('b1').value=r.b1;$('b2').value=r.b2;$('b3').value=r.b3;$('pr').value=r.pr;$('bo').value=r.bo||'';$('ef').value=r.ef||'';$('co').value=r.co||'';$('fd').value=String(r.d).replace(/[^0-9T:\-]/g,'');
   $('sv').textContent='\u270f\ufe0f Actualizar registro';$('st').textContent='Editando el registro del '+fmt(r.d);calc(true);window.scrollTo(0,0)}
  else if(b.dataset.a==='d'){if(b.dataset.ok){store(a.filter(function(x){return x.id!==id}));if(editId===id){editId=null;$('sv').textContent='\ud83d\udcbe Guardar datos'}render()}else{b.dataset.ok='1';b.textContent='\u00bfSeguro?'}}});
 $('clr').addEventListener('click',function(){editId=null;$('sv').textContent='\ud83d\udcbe Guardar datos';$('fd').value=nowL()});

@@ -29,7 +29,7 @@ body.imp main{display:none}body.imp .hojas{display:block}
 .barra{display:flex;gap:6px;max-width:7.9in;margin:auto;padding:8px}
 .hoja{width:7.9in;height:10.3in;margin:0 auto 12px;overflow:hidden;background:#fff;color:#000;font:8pt Calibri,Arial,sans-serif;zoom:var(--z,1)}
 .hoja table{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:5px}
-.hoja td{font-size:7.5pt;border:1px solid #000;text-align:center;padding:0 2px;white-space:nowrap;overflow:hidden;line-height:1}
+.hoja td{font-size:var(--f,7.5pt);border:1px solid #000;text-align:center;padding:0 2px;white-space:nowrap;overflow:hidden;line-height:1}
 .hoja .cab{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
 .hoja .cab table{width:1.9in}.hoja .cab div{text-align:center;font-weight:700;font-size:11pt;flex:1;padding-bottom:12px}
 .hoja .cab td{height:16px}
@@ -235,7 +235,7 @@ function hist(){
 const msg=t=>$('msg').textContent=t;
 Object.keys(H).forEach(k=>{const x=sube(H[k]),c=clave(x);if(x.fecha&&x.turnoN&&!H[c]){H[c]=x;delete H[k]}});
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tr=(c,h)=>`<tr${h?` style="height:${h}in"`:''}>${c.map(x=>Array.isArray(x)?`<td colspan="${x[1]}">${x[0]}</td>`:`<td>${x}</td>`).join('')}</tr>`;
+const tr=(c,h)=>`<tr${h?` style="height:${h}in;--f:${Math.min(7.5,h*50).toFixed(2)}pt"`:''}>${c.map(x=>Array.isArray(x)?`<td colspan="${x[1]}">${x[0]}</td>`:`<td>${x}</td>`).join('')}</tr>`;
 const tabla=(filas,anchos)=>`<table>${anchos?`<colgroup>${anchos.map(a=>`<col style="width:${a}%">`).join('')}</colgroup>`:''}${filas}</table>`;
 const dinero=x=>x?$$(x):'';
 function hoja(g){

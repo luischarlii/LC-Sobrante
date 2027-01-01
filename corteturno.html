@@ -134,13 +134,11 @@ function cuenta(g){
  pago.Efectivo+=pub*p;
  return{lt,pub,total,pago,suma:FORMAS.reduce((s,f)=>s+pago[f],0),venta:total*p};
 }
-function grupo(nombre,ids){
- const c=ids.map(cuenta),t=k=>c.reduce((s,x)=>s+x[k],0),f=k=>c.reduce((s,x)=>s+x.pago[k],0);
- return[[`${nombre}: litros`,L(t('total'))],[`${nombre}: efectivo`,$$(f('Efectivo'))],[`${nombre}: cheque`,$$(f('Cheque'))],[`${nombre}: crédito`,$$(f('Crédito'))],[`${nombre}: vales`,$$(f('Vales'))],[`Total corte ${nombre}`,$$(t('suma'))],[`${nombre}: litros × precio`,$$(t('venta'))],[`${nombre}: diferencia`,$$(Math.round((t('suma')-t('venta'))*100)/100||0)]];
-}
+function unoYdos(){return cuenta('1').venta+cuenta('2').venta}
 function lineas(){
- const m=cuenta(G);
- return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],...grupo('Gaspar 1 + 2',['1','2']),...grupo('Gaspar 3',['3']),['Total de Bouchers',$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))]];
+ const m=cuenta(G),dif=Math.round((m.suma-m.venta)*100)/100;
+ return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],['Litros del Gaspar',L(m.total)],...FORMAS.filter(f=>m.pago[f]).map(f=>[f,$$(m.pago[f])]),[`Total corte Gaspar ${G}`,$$(m.venta)],...(dif?[['Pagos menos total',$$(dif)]]:[]),
+ ['Total de Bouchers',$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))],['Total cortes Gaspar 1 + 2',$$(unoYdos())]];
 }
 function cliente(r,g){
  const c=String(r.c||'').trim(),m=g==='3'&&c.match(/\p{L}.*?(\d+)$/u);
@@ -163,7 +161,7 @@ function tarjeta(){
  const nums=new Set(v.filter(r=>/^\d+$/.test(r.c)).map(r=>+r.c)),max=Math.max(0,...nums),f=[];
  for(let i=1;i<=Math.min(max,999);i++)if(!nums.has(i))f.push(i);
  return{faltan:!max?'Sin clientes numerados':f.length?`Faltan del 1 al ${max} (${f.length}): ${f.join(', ')}`:`No falta ninguno del 1 al ${max}`,
- total:`Total de Bouchers: ${$$(pagos(v).Tarjeta)}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
+ total:`Total de Bouchers: ${$$(pagos(v).Tarjeta)} · Cortes Gaspar 1 + 2: ${$$(unoYdos())}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
 }
 function res(){
  $('repetidos').textContent=repetidos();

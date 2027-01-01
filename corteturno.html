@@ -51,6 +51,7 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <div id="rows"></div>
 <button id="add">Agregar venta</button>
 </section>
+<section id="cilsec"><h2>Cilindros llenos (solo Gaspar 1)</h2><div id="cils"></div><div class="g"><button id="c30">Agregar 30 kg</button><button id="c45">Agregar 45 kg</button></div></section>
 <section class="tot" id="res" aria-live="polite"></section>
 <section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
 <section>
@@ -69,7 +70,7 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <div class="hojas"><div class="barra"><button id="print">Imprimir</button><button id="share" class="alt">Compartir hojas</button><button id="volver" class="alt">Volver</button></div><div id="paginas"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const DATOS=[['empresa','Empresa'],['turnoN','Turno'],['fecha','Fecha','date'],['desp','Cajero'],['precio','Precio por litro','number'],['estacion','Estación']];
+const DATOS=[['empresa','Empresa'],['turnoN','Turno'],['fecha','Fecha','date'],['desp','Cajero'],['precio','Precio por litro','number'],['kgl','Kilos por litro (cilindros)','number'],['estacion','Estación']];
 const LECTURAS=[['corte','Corte No.'],['ini','Litrómetro inicial','number'],['fin','Litrómetro final','number']];
 const TANQUES=[1,2,3,4].flatMap(n=>[['i'+n,'T'+n+' % inicial','number'],['f'+n,'T'+n+' % final','number']]);
 const TURNO=[['entrada','Hora de entrada','time'],['salida','Hora de salida','time']];
@@ -86,15 +87,17 @@ const store=(k,x)=>{mem[k]=x;try{localStorage.setItem(k,JSON.stringify(x));retur
 const copia=x=>JSON.parse(JSON.stringify(x));
 const hoy=()=>new Date().toLocaleDateString('en-CA');
 const GS=['1','2','3'];
-const COMUN=['empresa','turnoN','fecha','desp','precio','estacion','i1','f1','i2','f2','i3','f3','i4','f4'];
-const PARTE=['corte','ini','fin','entrada','salida','cajero','v'];
-const vacio=()=>({empresa:'',turnoN:'',fecha:hoy(),desp:'',precio:11.6,estacion:'CARBUTEC',g:{1:{v:[]},2:{v:[]},3:{v:[]}}});
+const COMUN=['kgl','empresa','turnoN','fecha','desp','precio','estacion','i1','f1','i2','f2','i3','f3','i4','f4'];
+const PARTE=['cil','corte','ini','fin','entrada','salida','cajero','v'];
+const vacio=()=>({kgl:0.54,empresa:'',turnoN:'',fecha:hoy(),desp:'',precio:11.6,estacion:'CARBUTEC',g:{1:{v:[]},2:{v:[]},3:{v:[]}}});
 function meter(x,a,g){
  COMUN.forEach(k=>{if(a[k]!==undefined&&a[k]!=='')x[k]=a[k]});
  PARTE.forEach(k=>{if(a[k]!==undefined)x.g[g][k]=a[k]});
  if(x.turnoN==='2 (Gaspar 1)')x.turnoN='2';
 }
 function sube(x){
+ ['2','3'].forEach(g=>{if(x.g[g].cil){x.g[1].cil=[...(x.g[1].cil||[]),...x.g[g].cil];delete x.g[g].cil}});
+ x.kgl=x.kgl||0.54;
  x.empresa='Creador Digital';
  x.desp=x.desp||GS.map(g=>x.g[g].cajero).find(Boolean)||'';
  const h=x.g[+x.hojaPub||1];
@@ -130,16 +133,35 @@ const $$=x=>x.toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 const L=x=>x.toLocaleString('es-MX',{minimumFractionDigits:1,maximumFractionDigits:1});
 const litros=v=>v.reduce((s,r)=>s+n(r.l),0);
 const pagos=v=>Object.fromEntries(FORMAS.map(f=>[f,v.filter(r=>r.f===f).reduce((s,r)=>s+Math.round(n(r.m)*100),0)/100]));
+const litrosCil=kg=>n(d.kgl)?Math.round(n(kg)/n(d.kgl)*10)/10:0;
+function cilindros(g){
+ const c=d.g[g].cil||[],l=Math.round(c.reduce((s,x)=>s+litrosCil(x.kg),0)*10)/10;
+ const por=f=>c.filter(x=>(x.f||'Efectivo')===f).reduce((s,x)=>s+Math.round(litrosCil(x.kg)*n(d.precio)*100),0)/100,ef=por('Efectivo'),tj=por('Tarjeta');
+ return{num:c.length,l,ef,tj,importe:ef+tj};
+}
+function cils(){
+ $('cilsec').hidden=G!=='1';
+ $('cils').replaceChildren(...(d.g[G].cil||[]).map((c,i)=>{
+  const e=document.createElement('div');e.className='g';
+  const b=document.createElement('button');b.textContent=`Quitar (${c.tipo} kg)`;b.className='alt';
+  b.onclick=()=>{d.g[G].cil.splice(i,1);cils();res()};
+  const lab=document.createElement('label'),sel=document.createElement('select');lab.textContent='Pago';
+  ['Efectivo','Tarjeta'].forEach(f=>sel.add(new Option(f)));sel.value=c.f||'Efectivo';sel.onchange=()=>{c.f=sel.value;res()};lab.append(sel);
+  e.append(campo(c,'kg','Kilos pesados','number'),lab,b);return e;
+ }));
+}
+const agregaCil=t=>{(d.g[G].cil=d.g[G].cil||[]).push({tipo:t,kg:t});cils();res()};
+$('c30').onclick=()=>agregaCil(30);$('c45').onclick=()=>agregaCil(45);
 function cuenta(g){
  const p=n(d.precio),x=d.g[g],lt=litros(x.v),hay=n(x.ini)&&n(x.fin);
- const pub=hay?Math.round((n(x.fin)-n(x.ini)-lt)*10)/10:0,total=lt+pub,pago=pagos(x.v);
- pago.Efectivo+=pub*p;
- return{lt,pub,total,pago,suma:FORMAS.reduce((s,f)=>s+pago[f],0),venta:total*p};
+ const pub=hay?Math.round((n(x.fin)-n(x.ini)-lt)*10)/10:0,cil=cilindros(g),total=lt+pub+cil.l,pago=pagos(x.v);
+ pago.Efectivo+=pub*p+cil.ef;pago.Tarjeta+=cil.tj;
+ return{lt,pub,cil,total,pago,suma:FORMAS.reduce((s,f)=>s+pago[f],0),venta:total*p};
 }
 function unoYdos(){return cuenta('1').venta+cuenta('2').venta}
 function lineas(){
  const m=cuenta(G),dif=Math.round((m.suma-m.venta)*100)/100;
- return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],['Litros del Gaspar',L(m.total)],...FORMAS.filter(f=>m.pago[f]).map(f=>[f,$$(m.pago[f])]),[`Total corte Gaspar ${G}`,$$(m.venta)],...(dif?[['Pagos menos total',$$(dif)]]:[]),
+ return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],...(m.cil.num?[[`Cilindros (${m.cil.num})`,`${L(m.cil.l)} L · ${$$(m.cil.importe)}`]]:[]),['Litros del Gaspar',L(m.total)],...FORMAS.filter(f=>m.pago[f]).map(f=>[f,$$(m.pago[f])]),[`Total corte Gaspar ${G}`,$$(m.venta)],...(dif?[['Pagos menos total',$$(dif)]]:[]),
  ...(repetidos()?[['⚠️',repetidos()]]:[]),
  ['Total de Bouchers',$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))],['Total cortes Gaspar 1 + 2',$$(unoYdos())]];
 }
@@ -164,7 +186,7 @@ function tarjeta(){
  const nums=new Set(v.filter(r=>/^\d+$/.test(r.c)).map(r=>+r.c)),max=Math.max(0,...nums),f=[];
  for(let i=1;i<=Math.min(max,999);i++)if(!nums.has(i))f.push(i);
  return{faltan:!max?'Sin clientes numerados':f.length?`Faltan del 1 al ${max} (${f.length}): ${f.join(', ')}`:`No falta ninguno del 1 al ${max}`,
- total:`Total de Bouchers: ${$$(pagos(v).Tarjeta)} · Cortes Gaspar 1 + 2: ${$$(unoYdos())}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
+ total:`Total de Bouchers: ${$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))} · Cortes Gaspar 1 + 2: ${$$(unoYdos())}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
 }
 function res(){
  $('repetidos').textContent=repetidos();
@@ -203,7 +225,7 @@ function pinta(){
  [...(arriba.children||[])].forEach(l=>{const t=l.firstChild&&l.firstChild.textContent,i=l.lastChild;
   if(t==='Empresa')i.readOnly=true;
   if(t==='Cajero')i.addEventListener('input',()=>pon($('turno'),i.value))});
- cinco();rows();res();
+ cinco();rows();cils();res();
 }
 function hist(){
  const s=$('hist');s.replaceChildren(new Option('Elegir un corte',''));
@@ -218,13 +240,13 @@ const dinero=x=>x?$$(x):'';
 function hoja(g){
  const p=n(d.precio),x=d.g[g],orden=['Crédito','Vales','Cheque','Efectivo','Tarjeta'];
  const v=x.v.filter(r=>n(r.m)||n(r.l)).sort((a,b)=>orden.indexOf(a.f)-orden.indexOf(b.f)||(a.f==='Tarjeta'?String(a.c).localeCompare(String(b.c),'es',{numeric:true}):0));
- const {lt,pub,pago:tot,total}=cuenta(g);
+ const {lt,pub,cil,pago:tot,total}=cuenta(g);
  const cr=v.filter(r=>r.f==='Crédito');v.splice(0,cr.length,...cr,...Array(Math.max(0,5-cr.length)).fill(null));
  const max=Math.max(46,v.length),h=(7.9/max).toFixed(3),an=[15,21,10,11,11,10,11,11];
  let filas=tr(['TIQUET/REMISION','NOMBRE DEL CLIENTE','LITROS',...FORMAS.map(f=>f.toUpperCase())]);
  for(let i=0;i<max;i++){const r=v[i];filas+=tr(r?[esc(r.t),esc(r.c),esc(r.l),...FORMAS.map(f=>r.f===f?dinero(n(r.m)):'')]:Array(8).fill(''),h)}
  filas+=tr(['','SUB-TOTAL LITROS',lt.toFixed(1),'','','','',''])+tr(['VARIOS','PUBLICO GRAL.',pub.toFixed(2),dinero(pub*p),'','','',''])
- +tr([['<b>SUB-TOTALES</b>',2],total.toFixed(1),...FORMAS.map(f=>$$(tot[f]))])+tr(['<b>CAJERO</b>',[esc(d.desp),4],['<b>TOTAL =</b>',1],[`<b>${$$(total*p)}</b>`,2]]);
+ +tr([`CILINDROS (${cil.num})`,'LLENOS',cil.l.toFixed(1),dinero(cil.ef),dinero(cil.tj),'','',''])+tr([['<b>SUB-TOTALES</b>',2],total.toFixed(1),...FORMAS.map(f=>$$(tot[f]))])+tr(['<b>CAJERO</b>',[esc(d.desp),4],['<b>TOTAL =</b>',1],[`<b>${$$(total*p)}</b>`,2]]);
  const pc=(k,t)=>d[k+t]===''||d[k+t]===undefined?`T${t}-`:`T${t}-${esc(d[k+t])}%`;
  return`<div class="hoja"><div class="cab">${tabla(tr([`TURNO-${esc(d.turnoN)}`])+tr([`GASPAR ${g}`]))}<div>${esc(d.empresa)}<br>VENTA DE GAS CARBURACION</div>${tabla(tr([['CORTE No.',2]])+tr([[esc(x.corte),2]])+tr(['FECHA','ESTACION'])+tr([esc(String(d.fecha).split('-').reverse().join('/')),esc(d.estacion)]))}</div>
  ${tabla(tr(['LECTURA INICIAL DE LITROMETRO',esc(x.ini),'LECTURA FINAL DE LITROMETRO',esc(x.fin)]),[36,10,43,11])}

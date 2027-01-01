@@ -47,12 +47,12 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <datalist id="clientes"></datalist>
 <section><h2>Corte y litrómetro de este Gaspar</h2><div class="g" id="lecturas"></div></section>
 <section>
-<h2>Ventas con ticket</h2><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p>
+<h2>Ventas con ticket</h2>
 <div id="rows"></div>
 <button id="add">Agregar venta</button>
 </section>
 <section class="tot" id="res" aria-live="polite"></section>
-<section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
+<section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
 <section>
 <h2>Turno de este Gaspar</h2>
 <div class="g" id="turno"></div>
@@ -138,6 +138,7 @@ function unoYdos(){return cuenta('1').venta+cuenta('2').venta}
 function lineas(){
  const m=cuenta(G),dif=Math.round((m.suma-m.venta)*100)/100;
  return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],['Litros del Gaspar',L(m.total)],...FORMAS.filter(f=>m.pago[f]).map(f=>[f,$$(m.pago[f])]),[`Total corte Gaspar ${G}`,$$(m.venta)],...(dif?[['Pagos menos total',$$(dif)]]:[]),
+ ...(repetidos()?[['⚠️',repetidos()]]:[]),
  ['Total de Bouchers',$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))],['Total cortes Gaspar 1 + 2',$$(unoYdos())]];
 }
 function cliente(r,g){
@@ -246,7 +247,7 @@ $('new').onclick=()=>{
  pinta();msg('Corte nuevo, con las lecturas finales como iniciales');
 };
 $('copy').onclick=()=>{
- const t=[`${clave(d)} ${d.estacion}`,`Corte No. ${d.g[G].corte||''} (Gaspar ${G})`,`Despachador: ${d.desp}`,...lineas().map(a=>a.join(': ')),tarjeta().faltan,repetidos()].join('\n');
+ const t=[`${clave(d)} ${d.estacion}`,`Corte No. ${d.g[G].corte||''} (Gaspar ${G})`,`Despachador: ${d.desp}`,...lineas().map(a=>a.join(': ')),tarjeta().faltan].join('\n');
  const no=()=>prompt('Copia el resumen',t);
  navigator.clipboard?navigator.clipboard.writeText(t).then(()=>msg('Resumen copiado'),no):no();
 };

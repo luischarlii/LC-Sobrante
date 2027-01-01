@@ -53,7 +53,7 @@ body.imp main{display:none}body.imp .hojas{display:block}
 </section>
 <section id="cilsec"><h2>Cilindros llenos (solo Gaspar 1)</h2><div id="cils"></div><div class="g"><button id="c30">Agregar 30 kg</button><button id="c45">Agregar 45 kg</button></div></section>
 <section class="tot" id="res" aria-live="polite"></section>
-<section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
+<section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p><p id="totarj" style="white-space:pre-line;font-weight:700"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
 <section>
 <h2 id="tturno">Turno Gaspar 1</h2>
 <div class="g" id="turno"></div>
@@ -187,7 +187,7 @@ function tarjeta(){
  const nums=new Set(v.filter(r=>/^\d+$/.test(r.c)).map(r=>+r.c)),max=Math.max(0,...nums),f=[];
  for(let i=1;i<=Math.min(max,999);i++)if(!nums.has(i))f.push(i);
  return{faltan:!max?'Sin clientes numerados':f.length?`Faltan del 1 al ${max} (${f.length}): ${f.join(', ')}`:`No falta ninguno del 1 al ${max}`,
- total:`Total de Bouchers: ${$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))} · Cortes Gaspar 1 + 2: ${$$(unoYdos())}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
+ total:`Total de Bouchers: ${$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))}\nTotal de Efectivo ${G==='3'?'Gaspar 3':'Gaspar 1 + 2'}: ${$$((G==='3'?['3']:['1','2']).reduce((t,g)=>t+cuenta(g).pago.Efectivo,0))}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
 }
 function res(){
  $('repetidos').textContent=repetidos();

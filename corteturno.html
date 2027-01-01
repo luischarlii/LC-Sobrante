@@ -69,10 +69,10 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <div class="hojas"><div class="barra"><button id="print">Imprimir</button><button id="share" class="alt">Compartir hojas</button><button id="volver" class="alt">Volver</button></div><div id="paginas"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const DATOS=[['empresa','Empresa'],['turnoN','Turno'],['fecha','Fecha','date'],['desp','Despachador'],['precio','Precio por litro','number'],['estacion','Estación']];
+const DATOS=[['empresa','Empresa'],['turnoN','Turno'],['fecha','Fecha','date'],['desp','Cajero'],['precio','Precio por litro','number'],['estacion','Estación']];
 const LECTURAS=[['corte','Corte No.'],['ini','Litrómetro inicial','number'],['fin','Litrómetro final','number']];
 const TANQUES=[1,2,3,4].flatMap(n=>[['i'+n,'T'+n+' % inicial','number'],['f'+n,'T'+n+' % final','number']]);
-const TURNO=[['entrada','Hora de entrada','time'],['salida','Hora de salida','time'],['cajero','Cajero']];
+const TURNO=[['entrada','Hora de entrada','time'],['salida','Hora de salida','time']];
 const FORMAS=['Efectivo','Tarjeta','Cheque','Crédito','Vales'];
 const ejemplo=()=>{
  const v=[];const add=(t,c,l,f,m)=>v.push({t,c,l,f,m});
@@ -95,6 +95,8 @@ function meter(x,a,g){
  if(x.turnoN==='2 (Gaspar 1)')x.turnoN='2';
 }
 function sube(x){
+ x.empresa='Creador Digital';
+ x.desp=x.desp||GS.map(g=>x.g[g].cajero).find(Boolean)||'';
  const h=x.g[+x.hojaPub||1];
  ['ini','fin'].forEach(k=>{if(x[k]!==undefined){if(x[k]!=='')h[k]=x[k];delete x[k]}});
  x.turnoN=x.turnoN||GS.map(g=>x.g[g].turnoN).find(Boolean)||'';
@@ -195,6 +197,12 @@ function rows(){
 function pinta(){
  const campos=(id,lista,o)=>$(id).replaceChildren(...lista.map(([k,e,t])=>campo(o,k,e,t)));
  campos('datos',DATOS,d);campos('tanques',TANQUES,d);campos('turno',TURNO,d.g[G]);campos('lecturas',LECTURAS,d.g[G]);
+ const arriba=$('datos'),cajero=campo(d,'desp','Cajero','text',i=>{pon(arriba,i.value)});
+ const pon=(caja,v)=>[...(caja.children||[])].forEach(l=>{if(l.firstChild&&l.firstChild.textContent==='Cajero')l.lastChild.value=v});
+ $('turno').append(cajero);
+ [...(arriba.children||[])].forEach(l=>{const t=l.firstChild&&l.firstChild.textContent,i=l.lastChild;
+  if(t==='Empresa')i.readOnly=true;
+  if(t==='Cajero')i.addEventListener('input',()=>pon($('turno'),i.value))});
  cinco();rows();res();
 }
 function hist(){
@@ -216,12 +224,12 @@ function hoja(g){
  let filas=tr(['TIQUET/REMISION','NOMBRE DEL CLIENTE','LITROS',...FORMAS.map(f=>f.toUpperCase())]);
  for(let i=0;i<max;i++){const r=v[i];filas+=tr(r?[esc(r.t),esc(r.c),esc(r.l),...FORMAS.map(f=>r.f===f?dinero(n(r.m)):'')]:Array(8).fill(''),h)}
  filas+=tr(['','SUB-TOTAL LITROS',lt.toFixed(1),'','','','',''])+tr(['VARIOS','PUBLICO GRAL.',pub.toFixed(2),dinero(pub*p),'','','',''])
- +tr([['<b>SUB-TOTALES</b>',2],total.toFixed(1),...FORMAS.map(f=>$$(tot[f]))])+tr(['<b>DESPACHADOR</b>',[esc(d.desp),4],['<b>TOTAL =</b>',1],[`<b>${$$(total*p)}</b>`,2]]);
+ +tr([['<b>SUB-TOTALES</b>',2],total.toFixed(1),...FORMAS.map(f=>$$(tot[f]))])+tr(['<b>CAJERO</b>',[esc(d.desp),4],['<b>TOTAL =</b>',1],[`<b>${$$(total*p)}</b>`,2]]);
  const pc=(k,t)=>d[k+t]===''||d[k+t]===undefined?`T${t}-`:`T${t}-${esc(d[k+t])}%`;
  return`<div class="hoja"><div class="cab">${tabla(tr([`TURNO-${esc(d.turnoN)}`])+tr([`GASPAR ${g}`]))}<div>${esc(d.empresa)}<br>VENTA DE GAS CARBURACION</div>${tabla(tr([['CORTE No.',2]])+tr([[esc(x.corte),2]])+tr(['FECHA','ESTACION'])+tr([esc(String(d.fecha).split('-').reverse().join('/')),esc(d.estacion)]))}</div>
  ${tabla(tr(['LECTURA INICIAL DE LITROMETRO',esc(x.ini),'LECTURA FINAL DE LITROMETRO',esc(x.fin)]),[36,10,43,11])}
  ${tabla(filas,an)}
- ${tabla(tr(['HORA DE ENTRADA',['% INICIAL',2],['% FINAL',2],'HORA DE SALIDA','CAJERO'])+`<tr><td rowspan="2">${esc(x.entrada)}</td><td>${pc('i',1)}</td><td>${pc('i',2)}</td><td>${pc('f',1)}</td><td>${pc('f',2)}</td><td rowspan="2">${esc(x.salida)}</td><td rowspan="2">${esc(x.cajero)}</td></tr>`+tr([pc('i',3),pc('i',4),pc('f',3),pc('f',4)]))}</div>`;
+ ${tabla(tr(['HORA DE ENTRADA',['% INICIAL',2],['% FINAL',2],'HORA DE SALIDA','CAJERO'])+`<tr><td rowspan="2">${esc(x.entrada)}</td><td>${pc('i',1)}</td><td>${pc('i',2)}</td><td>${pc('f',1)}</td><td>${pc('f',2)}</td><td rowspan="2">${esc(x.salida)}</td><td rowspan="2">${esc(d.desp)}</td></tr>`+tr([pc('i',3),pc('i',4),pc('f',3),pc('f',4)]))}</div>`;
 }
 $('modo').onclick=()=>{$('paginas').innerHTML=GS.map(hoja).join('');document.body.style.setProperty('--z',Math.min(1,(innerWidth-24)/759));document.body.classList.add('imp');scrollTo(0,0)};
 $('volver').onclick=()=>document.body.classList.remove('imp');
@@ -247,7 +255,7 @@ $('new').onclick=()=>{
  pinta();msg('Corte nuevo, con las lecturas finales como iniciales');
 };
 $('copy').onclick=()=>{
- const t=[`${clave(d)} ${d.estacion}`,`Corte No. ${d.g[G].corte||''} (Gaspar ${G})`,`Despachador: ${d.desp}`,...lineas().map(a=>a.join(': ')),tarjeta().faltan].join('\n');
+ const t=[`${clave(d)} ${d.estacion}`,`Corte No. ${d.g[G].corte||''} (Gaspar ${G})`,`Cajero: ${d.desp}`,...lineas().map(a=>a.join(': ')),tarjeta().faltan].join('\n');
  const no=()=>prompt('Copia el resumen',t);
  navigator.clipboard?navigator.clipboard.writeText(t).then(()=>msg('Resumen copiado'),no):no();
 };

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -46,14 +45,14 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <section><h2>Tanques</h2><div class="g" id="tanques"></div></section>
 <section><label>Gaspar<select id="gaspar"><option value="1">Gaspar 1</option><option value="2">Gaspar 2</option><option value="3">Gaspar 3</option></select></label></section>
 <datalist id="clientes"></datalist>
-<section><h2>Litrómetro de este Gaspar</h2><div class="g" id="lecturas"></div></section>
+<section><h2>Corte y litrómetro de este Gaspar</h2><div class="g" id="lecturas"></div></section>
 <section>
-<h2>Ventas con ticket</h2>
+<h2>Ventas con ticket</h2><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p>
 <div id="rows"></div>
 <button id="add">Agregar venta</button>
 </section>
 <section class="tot" id="res" aria-live="polite"></section>
-<section><h2>Tarjeta (3 Gaspares)</h2><p id="faltan"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
+<section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
 <section>
 <h2>Turno de este Gaspar</h2>
 <div class="g" id="turno"></div>
@@ -70,8 +69,8 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <div class="hojas"><div class="barra"><button id="print">Imprimir</button><button id="share" class="alt">Compartir hojas</button><button id="volver" class="alt">Volver</button></div><div id="paginas"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const DATOS=[['empresa','Empresa'],['corte','Corte No.'],['turnoN','Turno'],['fecha','Fecha','date'],['desp','Despachador'],['precio','Precio por litro','number'],['estacion','Estación']];
-const LECTURAS=[['ini','Litrómetro inicial','number'],['fin','Litrómetro final','number']];
+const DATOS=[['empresa','Empresa'],['turnoN','Turno'],['fecha','Fecha','date'],['desp','Despachador'],['precio','Precio por litro','number'],['estacion','Estación']];
+const LECTURAS=[['corte','Corte No.'],['ini','Litrómetro inicial','number'],['fin','Litrómetro final','number']];
 const TANQUES=[1,2,3,4].flatMap(n=>[['i'+n,'T'+n+' % inicial','number'],['f'+n,'T'+n+' % final','number']]);
 const TURNO=[['entrada','Hora de entrada','time'],['salida','Hora de salida','time'],['cajero','Cajero']];
 const FORMAS=['Efectivo','Tarjeta','Cheque','Crédito','Vales'];
@@ -87,9 +86,9 @@ const store=(k,x)=>{mem[k]=x;try{localStorage.setItem(k,JSON.stringify(x));retur
 const copia=x=>JSON.parse(JSON.stringify(x));
 const hoy=()=>new Date().toLocaleDateString('en-CA');
 const GS=['1','2','3'];
-const COMUN=['empresa','corte','turnoN','fecha','desp','precio','estacion','i1','f1','i2','f2','i3','f3','i4','f4'];
-const PARTE=['ini','fin','entrada','salida','cajero','v'];
-const vacio=()=>({empresa:'',corte:'',turnoN:'',fecha:hoy(),desp:'',precio:11.6,estacion:'CARBUTEC',g:{1:{v:[]},2:{v:[]},3:{v:[]}}});
+const COMUN=['empresa','turnoN','fecha','desp','precio','estacion','i1','f1','i2','f2','i3','f3','i4','f4'];
+const PARTE=['corte','ini','fin','entrada','salida','cajero','v'];
+const vacio=()=>({empresa:'',turnoN:'',fecha:hoy(),desp:'',precio:11.6,estacion:'CARBUTEC',g:{1:{v:[]},2:{v:[]},3:{v:[]}}});
 function meter(x,a,g){
  COMUN.forEach(k=>{if(a[k]!==undefined&&a[k]!=='')x[k]=a[k]});
  PARTE.forEach(k=>{if(a[k]!==undefined)x.g[g][k]=a[k]});
@@ -98,7 +97,8 @@ function meter(x,a,g){
 function sube(x){
  const h=x.g[+x.hojaPub||1];
  ['ini','fin'].forEach(k=>{if(x[k]!==undefined){if(x[k]!=='')h[k]=x[k];delete x[k]}});
- ['corte','turnoN'].forEach(k=>x[k]=x[k]||GS.map(g=>x.g[g][k]).find(Boolean)||'');
+ x.turnoN=x.turnoN||GS.map(g=>x.g[g].turnoN).find(Boolean)||'';
+ if(x.corte!==undefined){x.g[1].corte=x.g[1].corte||x.corte;delete x.corte}
  return x;
 }
 function inicial(){
@@ -134,24 +134,42 @@ function cuenta(g){
  pago.Efectivo+=pub*p;
  return{lt,pub,total,pago,suma:FORMAS.reduce((s,f)=>s+pago[f],0),venta:total*p};
 }
+function grupo(nombre,ids){
+ const c=ids.map(cuenta),t=k=>c.reduce((s,x)=>s+x[k],0),f=k=>c.reduce((s,x)=>s+x.pago[k],0);
+ return[[`${nombre}: litros`,L(t('total'))],[`${nombre}: efectivo`,$$(f('Efectivo'))],[`${nombre}: cheque`,$$(f('Cheque'))],[`${nombre}: crédito`,$$(f('Crédito'))],[`${nombre}: vales`,$$(f('Vales'))],[`Total corte ${nombre}`,$$(t('suma'))],[`${nombre}: litros × precio`,$$(t('venta'))],[`${nombre}: diferencia`,$$(Math.round((t('suma')-t('venta'))*100)/100||0)]];
+}
 function lineas(){
- const c=GS.map(cuenta),suma=k=>c.reduce((s,x)=>s+x[k],0),formas=f=>c.reduce((s,x)=>s+x.pago[f],0);
- const dif=(a,b)=>$$(Math.round((a-b)*100)/100||0),m=c[G-1];
- return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],['Litros del Gaspar',L(m.total)],...FORMAS.filter(f=>m.pago[f]).map(f=>[f,$$(m.pago[f])]),['Suma de pagos',$$(m.suma)],['Litros × precio',$$(m.venta)],['Diferencia',dif(m.suma,m.venta)],
- ['Corte completo: litros',L(suma('total'))],...FORMAS.map(f=>[`Total ${f.toLowerCase()}`,$$(formas(f))]),['Total del corte',$$(suma('suma'))],['Litros × precio del corte',$$(suma('venta'))],['Diferencia del corte',dif(suma('suma'),suma('venta'))]];
+ const m=cuenta(G);
+ return[[`Gaspar ${G}: litros con ticket`,L(m.lt)],['Público general',`${L(m.pub)} L · ${$$(m.pub*n(d.precio))}`],...grupo('Gaspar 1 + 2',['1','2']),...grupo('Gaspar 3',['3']),['Total de Bouchers',$$(GS.reduce((t,g)=>t+cuenta(g).pago.Tarjeta,0))]];
+}
+function cliente(r,g){
+ const c=String(r.c||'').trim(),m=g==='3'&&c.match(/\p{L}.*?(\d+)$/u);
+ return m?String(+m[1]):c;
+}
+function repetidos(){
+ const vistos={};
+ GS.forEach(g=>d.g[g].v.forEach(r=>{const c=cliente(r,g),k=c.toUpperCase().replace(/\s+/g,' ');if(k)(vistos[k]=vistos[k]||{c,en:[]}).en.push(g)}));
+ const x=Object.values(vistos).filter(o=>o.en.length>1);
+ return x.length?'Clientes repetidos: '+x.map(o=>`${o.c} (${o.en.length} veces, Gaspar ${[...new Set(o.en)].join(' y ')})`).join('; '):'';
+}
+function cinco(){
+ GS.forEach(g=>{const v=d.g[g].v,cr=v.filter(r=>r.f==='Crédito');
+ while(cr.length<5)cr.push({t:'',c:'',l:'',f:'Crédito',m:''});
+ d.g[g].v=[...cr,...v.filter(r=>r.f!=='Crédito')]});
 }
 function tarjeta(){
- const v=GS.flatMap(g=>d.g[g].v.filter(r=>r.f==='Tarjeta'&&n(r.m)).map(r=>({...r,g,c:String(r.c||'').trim()})));
+ const v=GS.flatMap(g=>d.g[g].v.filter(r=>r.f==='Tarjeta'&&n(r.m)).map(r=>({...r,g,c:cliente(r,g),texto:String(r.c||'').trim()})));
  v.sort((a,b)=>a.c.localeCompare(b.c,'es',{numeric:true}));
  const nums=new Set(v.filter(r=>/^\d+$/.test(r.c)).map(r=>+r.c)),max=Math.max(0,...nums),f=[];
  for(let i=1;i<=Math.min(max,999);i++)if(!nums.has(i))f.push(i);
  return{faltan:!max?'Sin clientes numerados':f.length?`Faltan del 1 al ${max} (${f.length}): ${f.join(', ')}`:`No falta ninguno del 1 al ${max}`,
- total:`Total con tarjeta: ${$$(pagos(v).Tarjeta)}`,orden:v.map(r=>`Cliente ${r.c||'sin nombre'}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
+ total:`Total de Bouchers: ${$$(pagos(v).Tarjeta)}`,orden:v.filter(r=>r.c).map(r=>`Cliente ${r.c}${r.texto!==r.c?` (${r.texto})`:''}: ${$$(n(r.m))} (Gaspar ${r.g})`).join('\n')};
 }
 function res(){
+ $('repetidos').textContent=repetidos();
  const t=tarjeta();$('faltan').textContent=t.faltan;$('totarj').textContent=t.total;$('orden').textContent=t.orden;
  const mal=cuenta(G).pub<-0.05;
- $('res').innerHTML=lineas().map(([a,b])=>`<div class="${a==='Total del corte'?'big':''}"><span>${a}</span><span>${b}</span></div>`).join('')+(mal?'<p>Los tickets suman más litros que el litrómetro. Revisa las lecturas.</p>':'');
+ $('res').innerHTML=lineas().map(([a,b])=>`<div class="${a.startsWith('Total ')?'big':''}"><span>${a}</span><span>${b}</span></div>`).join('')+(mal?'<p>Los tickets suman más litros que el litrómetro. Revisa las lecturas.</p>':'');
  store('lcg3_actual',d);
 }
 function campo(obj,k,et,tipo,despues){
@@ -178,14 +196,14 @@ function rows(){
 function pinta(){
  const campos=(id,lista,o)=>$(id).replaceChildren(...lista.map(([k,e,t])=>campo(o,k,e,t)));
  campos('datos',DATOS,d);campos('tanques',TANQUES,d);campos('turno',TURNO,d.g[G]);campos('lecturas',LECTURAS,d.g[G]);
- rows();res();
+ cinco();rows();res();
 }
 function hist(){
  const s=$('hist');s.replaceChildren(new Option('Elegir un corte',''));
- Object.keys(H).sort((a,b)=>b.localeCompare(a,'es',{numeric:true})).forEach(k=>s.add(new Option(k)));
+ Object.keys(H).sort((a,b)=>`${H[b].fecha} ${H[b].turnoN}`.localeCompare(`${H[a].fecha} ${H[a].turnoN}`)).forEach(k=>s.add(new Option(k)));
 }
 const msg=t=>$('msg').textContent=t;
-Object.keys(H).forEach(k=>{const x=sube(H[k]);if(x.corte&&k!==`Corte ${x.corte}`){H[`Corte ${x.corte}`]=x;delete H[k]}});
+Object.keys(H).forEach(k=>{const x=sube(H[k]),c=clave(x);if(x.fecha&&x.turnoN&&!H[c]){H[c]=x;delete H[k]}});
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tr=(c,h)=>`<tr${h?` style="height:${h}in"`:''}>${c.map(x=>Array.isArray(x)?`<td colspan="${x[1]}">${x[0]}</td>`:`<td>${x}</td>`).join('')}</tr>`;
 const tabla=(filas,anchos)=>`<table>${anchos?`<colgroup>${anchos.map(a=>`<col style="width:${a}%">`).join('')}</colgroup>`:''}${filas}</table>`;
@@ -194,13 +212,14 @@ function hoja(g){
  const p=n(d.precio),x=d.g[g],orden=['Crédito','Vales','Cheque','Efectivo','Tarjeta'];
  const v=x.v.filter(r=>n(r.m)||n(r.l)).sort((a,b)=>orden.indexOf(a.f)-orden.indexOf(b.f)||(a.f==='Tarjeta'?String(a.c).localeCompare(String(b.c),'es',{numeric:true}):0));
  const {lt,pub,pago:tot,total}=cuenta(g);
+ const cr=v.filter(r=>r.f==='Crédito');v.splice(0,cr.length,...cr,...Array(Math.max(0,5-cr.length)).fill(null));
  const max=Math.max(46,v.length),h=(7.9/max).toFixed(3),an=[15,21,10,11,11,10,11,11];
  let filas=tr(['TIQUET/REMISION','NOMBRE DEL CLIENTE','LITROS',...FORMAS.map(f=>f.toUpperCase())]);
  for(let i=0;i<max;i++){const r=v[i];filas+=tr(r?[esc(r.t),esc(r.c),esc(r.l),...FORMAS.map(f=>r.f===f?dinero(n(r.m)):'')]:Array(8).fill(''),h)}
  filas+=tr(['','SUB-TOTAL LITROS',lt.toFixed(1),'','','','',''])+tr(['VARIOS','PUBLICO GRAL.',pub.toFixed(2),dinero(pub*p),'','','',''])
  +tr([['<b>SUB-TOTALES</b>',2],total.toFixed(1),...FORMAS.map(f=>$$(tot[f]))])+tr(['<b>DESPACHADOR</b>',[esc(d.desp),4],['<b>TOTAL =</b>',1],[`<b>${$$(total*p)}</b>`,2]]);
  const pc=(k,t)=>d[k+t]===''||d[k+t]===undefined?`T${t}-`:`T${t}-${esc(d[k+t])}%`;
- return`<div class="hoja"><div class="cab">${tabla(tr([`TURNO-${esc(d.turnoN)}`])+tr([`GASPAR ${g}`]))}<div>${esc(d.empresa)}<br>VENTA DE GAS CARBURACION</div>${tabla(tr([['CORTE No.',2]])+tr([[esc(d.corte),2]])+tr(['FECHA','ESTACION'])+tr([esc(String(d.fecha).split('-').reverse().join('/')),esc(d.estacion)]))}</div>
+ return`<div class="hoja"><div class="cab">${tabla(tr([`TURNO-${esc(d.turnoN)}`])+tr([`GASPAR ${g}`]))}<div>${esc(d.empresa)}<br>VENTA DE GAS CARBURACION</div>${tabla(tr([['CORTE No.',2]])+tr([[esc(x.corte),2]])+tr(['FECHA','ESTACION'])+tr([esc(String(d.fecha).split('-').reverse().join('/')),esc(d.estacion)]))}</div>
  ${tabla(tr(['LECTURA INICIAL DE LITROMETRO',esc(x.ini),'LECTURA FINAL DE LITROMETRO',esc(x.fin)]),[36,10,43,11])}
  ${tabla(filas,an)}
  ${tabla(tr(['HORA DE ENTRADA',['% INICIAL',2],['% FINAL',2],'HORA DE SALIDA','CAJERO'])+`<tr><td rowspan="2">${esc(x.entrada)}</td><td>${pc('i',1)}</td><td>${pc('i',2)}</td><td>${pc('f',1)}</td><td>${pc('f',2)}</td><td rowspan="2">${esc(x.salida)}</td><td rowspan="2">${esc(x.cajero)}</td></tr>`+tr([pc('i',3),pc('i',4),pc('f',3),pc('f',4)]))}</div>`;
@@ -210,23 +229,26 @@ $('volver').onclick=()=>document.body.classList.remove('imp');
 $('print').onclick=()=>print();
 $('share').onclick=async()=>{
  const h=`<!DOCTYPE html><meta charset="utf-8"><style>${document.querySelector('style').textContent}</style><body class="imp"><div class="hojas">${$('paginas').innerHTML}</div></body>`;
- const f=new File([h],`Corte ${d.corte||d.fecha}.html`,{type:'text/html'});
+ const f=new File([h],`${clave(d)}.html`,{type:'text/html'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}catch(e){}
 };
 $('add').onclick=()=>{d.g[G].v.push({t:'',c:'',l:'',f:'Tarjeta',m:''});rows();res();$('rows').lastChild.querySelector('input').focus()};
-const clave=x=>`Corte ${x.corte}`;
-$('save').onclick=()=>{if(!d.corte){msg('Escribe el Corte No. antes de guardar');return}H[clave(d)]=copia(d);const ok=store('lcg3_hist',H);recordar();hist();msg(ok?clave(d)+' guardado con los 3 Gaspares':'Guardado solo mientras la app siga abierta')};
+function clave(x){
+ const[a,m,dia]=String(x.fecha).split('-');
+ return`${dia}-${'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[m-1]}-${a} turno ${x.turnoN}`;
+}
+$('save').onclick=()=>{if(!d.fecha||!d.turnoN){msg('Escribe la fecha y el turno antes de guardar');return}H[clave(d)]=copia(d);const ok=store('lcg3_hist',H);recordar();hist();msg(ok?clave(d)+' guardado con los 3 Gaspares':'Guardado solo mientras la app siga abierta')};
 $('hist').onchange=e=>{if(H[e.target.value]){d=sube(copia(H[e.target.value]));pinta();recordar();msg('Corte abierto')}};
 $('new').onclick=()=>{
  recordar();const a=d;d=vacio();
  Object.assign(d,{empresa:a.empresa,desp:a.desp,precio:a.precio,estacion:a.estacion});
  GS.forEach(g=>d.g[g].ini=a.g[g].fin||a.g[g].ini||'');
  [1,2,3,4].forEach(t=>d['i'+t]=a['f'+t]);
- d.corte=a.corte?n(a.corte)+1:'';d.turnoN=a.turnoN;
+ GS.forEach(g=>d.g[g].corte=a.g[g].corte?n(a.g[g].corte)+1:'');
  pinta();msg('Corte nuevo, con las lecturas finales como iniciales');
 };
 $('copy').onclick=()=>{
- const t=[`Corte ${d.corte} (${d.fecha}) turno ${d.turnoN} ${d.estacion}`,`Despachador: ${d.desp}`,...lineas().map(a=>a.join(': ')),tarjeta().faltan,tarjeta().total].join('\n');
+ const t=[`${clave(d)} ${d.estacion}`,`Corte No. ${d.g[G].corte||''} (Gaspar ${G})`,`Despachador: ${d.desp}`,...lineas().map(a=>a.join(': ')),tarjeta().faltan,repetidos()].join('\n');
  const no=()=>prompt('Copia el resumen',t);
  navigator.clipboard?navigator.clipboard.writeText(t).then(()=>msg('Resumen copiado'),no):no();
 };

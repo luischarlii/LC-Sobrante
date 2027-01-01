@@ -55,7 +55,7 @@ body.imp main{display:none}body.imp .hojas{display:block}
 <section class="tot" id="res" aria-live="polite"></section>
 <section><h2>Bouchers (clientes de los 3 Gaspares)</h2><p id="faltan"></p><p id="repetidos" role="alert" style="font-weight:700;color:#c0392b"></p><p id="totarj"></p><details><summary>Ver clientes en orden</summary><p id="orden" style="white-space:pre-line"></p></details></section>
 <section>
-<h2>Turno de este Gaspar</h2>
+<h2>Turno (igual en los 3 Gaspares)</h2>
 <div class="g" id="turno"></div>
 </section>
 <section>
@@ -87,8 +87,8 @@ const store=(k,x)=>{mem[k]=x;try{localStorage.setItem(k,JSON.stringify(x));retur
 const copia=x=>JSON.parse(JSON.stringify(x));
 const hoy=()=>new Date().toLocaleDateString('en-CA');
 const GS=['1','2','3'];
-const COMUN=['kgl','empresa','turnoN','fecha','desp','precio','estacion','i1','f1','i2','f2','i3','f3','i4','f4'];
-const PARTE=['cil','corte','ini','fin','entrada','salida','cajero','v'];
+const COMUN=['entrada','salida','kgl','empresa','turnoN','fecha','desp','precio','estacion','i1','f1','i2','f2','i3','f3','i4','f4'];
+const PARTE=['cil','corte','ini','fin','cajero','v'];
 const vacio=()=>({kgl:0.54,empresa:'',turnoN:'',fecha:hoy(),desp:'',precio:11.6,estacion:'CARBUTEC',g:{1:{v:[]},2:{v:[]},3:{v:[]}}});
 function meter(x,a,g){
  COMUN.forEach(k=>{if(a[k]!==undefined&&a[k]!=='')x[k]=a[k]});
@@ -96,6 +96,7 @@ function meter(x,a,g){
  if(x.turnoN==='2 (Gaspar 1)')x.turnoN='2';
 }
 function sube(x){
+ ['entrada','salida'].forEach(k=>{x[k]=x[k]||GS.map(g=>x.g[g][k]).find(Boolean)||'';GS.forEach(g=>delete x.g[g][k])});
  ['2','3'].forEach(g=>{if(x.g[g].cil){x.g[1].cil=[...(x.g[1].cil||[]),...x.g[g].cil];delete x.g[g].cil}});
  x.kgl=x.kgl||0.54;
  x.empresa='Creador Digital';
@@ -218,7 +219,7 @@ function rows(){
 }
 function pinta(){
  const campos=(id,lista,o)=>$(id).replaceChildren(...lista.map(([k,e,t])=>campo(o,k,e,t)));
- campos('datos',DATOS,d);campos('tanques',TANQUES,d);campos('turno',TURNO,d.g[G]);campos('lecturas',LECTURAS,d.g[G]);
+ campos('datos',DATOS,d);campos('tanques',TANQUES,d);campos('turno',TURNO,d);campos('lecturas',LECTURAS,d.g[G]);
  const arriba=$('datos'),cajero=campo(d,'desp','Cajero','text',i=>{pon(arriba,i.value)});
  const pon=(caja,v)=>[...(caja.children||[])].forEach(l=>{if(l.firstChild&&l.firstChild.textContent==='Cajero')l.lastChild.value=v});
  $('turno').append(cajero);
@@ -251,7 +252,7 @@ function hoja(g){
  return`<div class="hoja"><div class="cab">${tabla(tr([`TURNO-${esc(d.turnoN)}`])+tr([`GASPAR ${g}`]))}<div>${esc(d.empresa)}<br>VENTA DE GAS CARBURACION</div>${tabla(tr([['CORTE No.',2]])+tr([[esc(x.corte),2]])+tr(['FECHA','ESTACION'])+tr([esc(String(d.fecha).split('-').reverse().join('/')),esc(d.estacion)]))}</div>
  ${tabla(tr(['LECTURA INICIAL DE LITROMETRO',esc(x.ini),'LECTURA FINAL DE LITROMETRO',esc(x.fin)]),[36,10,43,11])}
  ${tabla(filas,an)}
- ${tabla(tr(['HORA DE ENTRADA',['% INICIAL',2],['% FINAL',2],'HORA DE SALIDA','CAJERO'])+`<tr><td rowspan="2">${esc(x.entrada)}</td><td>${pc('i',1)}</td><td>${pc('i',2)}</td><td>${pc('f',1)}</td><td>${pc('f',2)}</td><td rowspan="2">${esc(x.salida)}</td><td rowspan="2">${esc(d.desp)}</td></tr>`+tr([pc('i',3),pc('i',4),pc('f',3),pc('f',4)]))}</div>`;
+ ${tabla(tr(['HORA DE ENTRADA',['% INICIAL',2],['% FINAL',2],'HORA DE SALIDA','CAJERO'])+`<tr><td rowspan="2">${esc(d.entrada)}</td><td>${pc('i',1)}</td><td>${pc('i',2)}</td><td>${pc('f',1)}</td><td>${pc('f',2)}</td><td rowspan="2">${esc(d.salida)}</td><td rowspan="2">${esc(d.desp)}</td></tr>`+tr([pc('i',3),pc('i',4),pc('f',3),pc('f',4)]))}</div>`;
 }
 $('modo').onclick=()=>{$('paginas').innerHTML=GS.map(hoja).join('');document.body.style.setProperty('--z',Math.min(1,(innerWidth-24)/759));document.body.classList.add('imp');scrollTo(0,0)};
 $('volver').onclick=()=>document.body.classList.remove('imp');
